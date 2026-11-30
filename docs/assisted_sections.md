@@ -24,7 +24,7 @@ For Moe, point all four variables at Moe's inputs and replace the last line with
 - `source.nii.gz` records 0 background, 1 optical estimate, 2 MRI fill and 255 uncertain.
 - `report.json` records source counts, the selected floor and offset, and the correlation between smoothed native reflectivity and the registered reflectivity sampled back onto the section. The correlation checks geometric consistency. Tissue accuracy requires an independent reference.
 
-The command runs the existing Otsu method on reflectivity and retardance. It maps each optical pixel through the slide-deck geometry, numerically inverts the lab's relative FNIRT displacement in FSL scaled millimetres, and samples categorical MRI labels by nearest neighbor. Within MRI support, optical background and pixels at the specified floor become eligible for filling. An uncertain MRI label leaves an eligible pixel uncertain. Other optical assignments are preserved, including optical tissue beyond the MRI boundary.
+The command runs the existing Otsu method on reflectivity and retardance. It maps each optical pixel through the slide-deck geometry, numerically inverts the lab's relative FNIRT displacement in FSL scaled millimetres, and samples categorical MRI labels by nearest neighbor. Within MRI support, optical background and pixels at or below the specified floor become eligible for filling. An uncertain MRI label leaves an eligible pixel uncertain. Other optical assignments are preserved, including optical tissue beyond the MRI boundary.
 
 | Section | Optical estimates | MRI fills | Uncertain | Reflectivity correlation |
 | --- | ---: | ---: | ---: | ---: |
@@ -83,3 +83,5 @@ Select **Review priority slice** in the whole-brain viewer. It opens the slice w
 | 4 | Both contrasts passed the signal criterion; Otsu gave no gray/white label | A neighbouring MRI voxel disagreed |
 
 The four reason counts in each row of `slice_diagnostics.csv` sum to the number of unresolved voxels. Slice indices are zero-based.
+
+Both commands share the subject settings. For native sections, use `--subject Moe` or `--subject Vlad` to select the appropriate grid and reflectivity cutoff. Explicit `--offset` and `--floor` override these defaults. Reflectivity must strictly exceed the cutoff for an optical assignment inside MRI-supported tissue. The section 110 counts above describe the original native-section run, which tested equality with the supplied floor.
