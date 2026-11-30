@@ -64,3 +64,38 @@ def test_uncertainty_reasons_separate_optical_and_mri_decisions():
     mri = np.array([255, 2, 255, 1, 1, 1, 0])
     source = np.array([255, 255, 255, 255, 255, 1, 0])
     np.testing.assert_array_equal(uncertainty_reasons(ret, ref, mri, source, 32.5), [1, 2, 3, 4, 2, 0, 0])
+
+
+def test_priority_requires_half_area_then_ranks_by_fraction():
+    from brainseg.volume import slice_diagnostics
+
+    source = np.zeros((3, 1, 10), np.uint8)
+    reason = np.zeros_like(source)
+    for i, (area, unresolved) in enumerate([(10, 4), (5, 3), (2, 2)]):
+        source[i, 0, :area] = 1
+        source[i, 0, :unresolved] = 255
+        reason[i, 0, :unresolved] = 1
+    assert slice_diagnostics(reason, source, 0)[1] == 1
+
+
+def test_volume_optical_acceptance_rules(monkeypatch):
+    from brainseg import volume
+
+    base = np.array([[1, 1, 1, 3, 2]], np.uint8)
+    monkeypatch.setattr(volume, 'segment', lambda *args, **kwargs: base)
+    ref = np.array([[[32, 32.5, 33, 33, 33]]])
+    mri = np.array([[[255, 255, 255, 255, 0]]], np.uint8)
+    tissue, source = volume.classify(np.ones_like(ref), ref, mri, 0, (1, 1, 1), 32.5)
+    assert tissue.ravel().tolist() == [255, 255, 1, 255, 0]
+    assert source.ravel().tolist() == [255, 255, 1, 255, 0]
+
+
+def test_moe_padded_grid_crop_origin():
+    from types import SimpleNamespace
+
+    from brainseg.subjects import SUBJECTS
+
+    grid = SimpleNamespace(shape=(346, 346, 112), affine=np.eye(4))
+    labels = SimpleNamespace(shape=(160, 200, 112), affine=np.eye(4))
+    assert SUBJECTS['Moe'].grid_offset(grid, labels) == (90, 70, 0)
+    assert SUBJECTS['Moe'].grid_offset(labels, labels) == (0, 0, 0)
