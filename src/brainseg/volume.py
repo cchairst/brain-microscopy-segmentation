@@ -11,6 +11,7 @@ from scipy.ndimage import generate_binary_structure, maximum_filter, minimum_fil
 
 from brainseg import IGNORE
 from brainseg.methods.classical import segment
+from brainseg.subjects import SUBJECTS, above_floor
 from brainseg.volume_viewer import write_viewer
 
 
@@ -26,7 +27,7 @@ def classify(ret, ref, mri, axis, spacing, floor):
         if not brain.any():
             continue
         base = segment(np.stack([r, f], axis=-1), 'otsu', reflectivity=1, pixel_size=pixel_size)
-        keep = brain & np.isin(base, [1, 2]) & (r > 0) & (f > floor)
+        keep = brain & np.isin(base, [1, 2]) & (r > 0) & above_floor(f, floor)
         optical_sections[i][keep] = base[keep]
         source_sections[i][keep] = 1
 
@@ -49,7 +50,7 @@ def uncertainty_reasons(ret, ref, mri, source, floor):
     """Trace unresolved voxels through the optical gate and MRI fallback used in classify."""
     reason = np.zeros(source.shape, np.uint8)
     unresolved = source == IGNORE
-    signal_passed = (ret[unresolved] > 0) & (ref[unresolved] > floor)
+    signal_passed = (ret[unresolved] > 0) & above_floor(ref[unresolved], floor)
     mri_has_class = mri[unresolved] != IGNORE
     reason[unresolved] = 1 + 2 * signal_passed + mri_has_class
     return reason
@@ -72,7 +73,7 @@ def slice_diagnostics(reason, source, axis):
 def run(subject, reflectivity, retardance, mri_labels, output):
     """Process all slices, including blank end slices, and save on the MRI affine."""
     ref, ret, labels = (nib.load(p) for p in (reflectivity, retardance, mri_labels))
-    if subject not in ('Moe', 'Vlad'):
+    if subject not in SUBJECTS:
         raise ValueError('Subject must be Moe or Vlad.')
     if (
         len(labels.shape) != 3
@@ -81,18 +82,9 @@ def run(subject, reflectivity, retardance, mri_labels, output):
         or not np.allclose(ref.affine, ret.affine)
     ):
         raise ValueError('Expected a 3D MRI reference and two optical contrasts on the same 3D grid.')
-    axis, floor = (1, 0) if subject == 'Moe' else (0, 32.5)
-    if ref.shape == labels.shape and np.allclose(ref.affine, labels.affine):
-        offset = (0, 0, 0)
-    elif (
-        subject == 'Moe'
-        and ref.shape == (346, 346, 112)
-        and labels.shape == (160, 200, 112)
-        and np.allclose(ref.affine[:3, :3], labels.affine[:3, :3], atol=1e-5)
-    ):
-        offset = (90, 70, 0)
-    else:
-        raise ValueError('Expected the section contrasts in MRI space or the documented padded Moe grid.')
+    config = SUBJECTS[subject]
+    axis, floor = config.axis, config.floor
+    offset = config.grid_offset(ref, labels)
     crop = tuple(slice(start, start + n) for start, n in zip(offset, labels.shape))
     contrasts = [img.get_fdata(dtype=np.float32)[crop] for img in (ret, ref)]
     if any(not np.isfinite(a).all() for a in contrasts):

@@ -10,6 +10,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 from brainseg import IGNORE
 from brainseg.methods.classical import segment
+from brainseg.subjects import SUBJECTS, above_floor
 
 
 def fsl_affine(image):
@@ -104,7 +105,9 @@ def fill(optical, mri, low_signal):
     return tissue, source
 
 
-def run(reflectivity, retardance, deck, warp, mri_labels, registered_ref, output, offset=None, floor=None):
+def run(
+    reflectivity, retardance, deck, warp, mri_labels, registered_ref, output, offset=None, floor=None, subject=None
+):
     section, ret = nib.load(reflectivity), nib.load(retardance)
     if len(section.shape) != 3 or section.shape.count(1) != 1:
         raise ValueError('Expected one native 2D section stored as a singleton-axis 3D NIfTI.')
@@ -114,11 +117,18 @@ def run(reflectivity, retardance, deck, warp, mri_labels, registered_ref, output
     ref = section.get_fdata(dtype=np.float32).squeeze()
     stack = np.stack([ret.get_fdata(dtype=np.float32).squeeze(), ref], axis=-1)
     optical = segment(stack, 'otsu', reflectivity=1, pixel_size=np.sqrt(np.prod(spacing)))
+    registered, labels = nib.load(registered_ref), nib.load(mri_labels)
+    if subject is not None:
+        config = SUBJECTS[subject]
+        if offset is None:
+            offset = config.grid_offset(registered, labels)
+        if floor is None:
+            floor = config.floor
     (mapped, check), agreement = _project_section(
-        section, nib.load(deck), nib.load(warp), nib.load(mri_labels), nib.load(registered_ref), offset, audit=True
+        section, nib.load(deck), nib.load(warp), labels, registered, offset, audit=True
     )
     mri = mapped.squeeze()
-    tissue, source = fill(optical, mri, (ref == floor) if floor is not None else False)
+    tissue, source = fill(optical, mri, (~above_floor(ref, floor)) if floor is not None else False)
 
     # The audit applies only to tissue IDs supplied by MRI.
     agreement = np.where(source == 2, agreement.squeeze(), IGNORE).astype(np.uint8)
