@@ -4,6 +4,7 @@ import argparse
 import json
 
 from brainseg.methods.classical import METHODS
+from brainseg.subjects import SUBJECTS
 
 
 def main(argv=None):
@@ -65,6 +66,25 @@ def main(argv=None):
     p.add_argument('--output', required=True, help='CSV to write')
     p.add_argument('--n-boot', type=int, default=2000)
     p.add_argument('--seed', type=int, default=0)
+
+    p = sub.add_parser('assist-volume', help='Segment all MRI-grid slices for Moe or Vlad.')
+    p.add_argument('--subject', required=True, choices=tuple(SUBJECTS))
+    p.add_argument('--reflectivity', required=True, help='Ref_slide_deck_in_MRI.nii.gz')
+    p.add_argument('--retardance', required=True, help='Ret_slide_deck_in_MRI.nii.gz')
+    p.add_argument('--mri-labels', required=True, help='Semantic MRI labels from notebook 02')
+    p.add_argument('--output', required=True, help='New directory for 3D tissue and source maps')
+
+    p = sub.add_parser('assist-section', help='Fill missing native optical tissue labels from registered MRI.')
+    p.add_argument('--reflectivity', required=True, help='Native low-resolution reflectivity section NIfTI')
+    p.add_argument('--retardance', required=True, help='Matching retardance section NIfTI')
+    p.add_argument('--deck', required=True, help='Registered optical slide deck (header only is read)')
+    p.add_argument('--warp', required=True, help='CMC PSOCT_to_MRI_warpfield.nii.gz')
+    p.add_argument('--mri-labels', required=True, help='Semantic MRI labels from notebook 02')
+    p.add_argument('--registered-ref', required=True, help='Ref_slide_deck_in_MRI.nii.gz for alignment checks')
+    p.add_argument('--subject', choices=tuple(SUBJECTS), help='Use subject-specific grid and reflectivity defaults')
+    p.add_argument('--offset', type=int, nargs=3, help='MRI origin in padded registration voxels (Moe: 90 70 0)')
+    p.add_argument('--floor', type=float, help='Mask reflectivity at or below this cutoff inside brain')
+    p.add_argument('--output', required=True, help='New directory for native tissue and source maps')
 
     p = sub.add_parser('demo', help='Synthetic end-to-end software check.')
     p.add_argument('--output', default='outputs/synthetic_demo')
@@ -143,6 +163,26 @@ def main(argv=None):
                 ci = f'[{r["ci_low"]:.3f}, {r["ci_high"]:.3f}]' if r['ci_low'] is not None else '(1 section)'
                 print(f'{r["run"]:24s} {r["sample_id"]:12s} tissue Dice {r["mean"]:.3f} {ci}  n={r["n"]}')
         print(f'{len(rows)} rows written to {args.output}' if rows else 'No annotated sections in these reports.')
+    elif args.command == 'assist-volume':
+        from brainseg.volume import run
+
+        print(json.dumps(run(args.subject, args.reflectivity, args.retardance, args.mri_labels, args.output), indent=2))
+    elif args.command == 'assist-section':
+        from brainseg.assisted import run
+
+        report = run(
+            args.reflectivity,
+            args.retardance,
+            args.deck,
+            args.warp,
+            args.mri_labels,
+            args.registered_ref,
+            args.output,
+            offset=args.offset,
+            floor=args.floor,
+            subject=args.subject,
+        )
+        print(json.dumps(report, indent=2))
     elif args.command == 'demo':
         from brainseg.benchmark import demo
 
