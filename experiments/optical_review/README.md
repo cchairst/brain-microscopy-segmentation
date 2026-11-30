@@ -43,3 +43,5 @@ python "$trial/boundary_audit.py" --candidates "$out/Vlad_experimental_candidate
 ```
 
 The audit map uses 0 for no proposal, 1 for an exact match, 2 for a mismatch whose proposed class appears in at least one of six face neighbours, 3 for a mismatch with no such neighbour, and 4 for an unscorable MRI center. For a uniform shift, `shift_scores.csv` reports gains and losses on the same scorable centers at every offset. Axis and step are MRI voxel coordinates. Out-of-volume samples count as background. A nearby match can indicate a tissue boundary or registration sensitivity. It cannot establish which tissue label is anatomically correct.
+
+The selected voxels were unresolved because the MRI class was unknown or its neighbours disagreed. Scoring excludes unknown centers and therefore concentrates on unstable MRI boundaries. Forest–threshold agreement here is a rough diagnostic. It cannot establish which method segments tissue more accurately. For the main report, score optical predictions separately and report MRI-filled regions as coverage with their source.
