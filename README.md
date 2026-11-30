@@ -27,8 +27,9 @@ Data exploration: `notebooks/01_explore_contrasts.ipynb` compares the four contr
 | `brainseg train` | Train the k-means or random forest baseline on a manifest's train rows |
 | `brainseg predict` | Predict a manifest split and score it against reference masks |
 | `brainseg segment` | Unsupervised classical segmentation (Otsu, GMM or k-means) of a manifest split, scored where masks exist |
-| `brainseg assist-section` | Produce a native PS-OCT tissue mask and optical/MRI source map |
 | `brainseg compare` | Collect runs into one CSV of per-brain means with 95% bootstrap intervals |
+| `brainseg assist-section` | Produce a native PS-OCT tissue mask and optical/MRI source map |
+| `brainseg assist-volume` | Produce whole-brain maps with optical and MRI label provenance |
 | `brainseg demo` | Synthetic end-to-end software check |
 | `brainseg atropos` | ANTs Atropos intensity classes on a 2D section or 3D NIfTI (needs `.[mri]`) |
 | `brainseg vlad-pilot` | Single- vs three-contrast 3D Atropos on MRI-aligned Vlad volumes (needs `.[mri]`) |
