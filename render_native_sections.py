@@ -73,7 +73,7 @@ def section_panel(subject, number, ref_path, ret_path):
         y = 35 + j * (height + 38)
         for x, view, title in [(0, small, 'Clean'), (width + 12, Image.fromarray(overlay), 'Otsu contours')]:
             draw.text((x + 8, y), f'{channel}   {lo:.3g} to {hi:.3g}   |   {title}', font=font, fill='white')
-            panel.paste(view, (x, y + 30))
+            panel.paste(view.transpose(Image.Transpose.ROTATE_180), (x, y + 30))
     draw.text((8, panel.height - 31), 'Green: tissue boundary     Red: gray–white interface     Window: tissue P1–P99',
               font=font, fill='white')
     return panel
