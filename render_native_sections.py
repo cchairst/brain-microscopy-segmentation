@@ -14,11 +14,12 @@ from pathlib import Path
 
 import nibabel as nib
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw
 from scipy.ndimage import maximum_filter, minimum_filter
 
 from brainseg.methods.classical import segment
 from brainseg.preprocess import percentile_bounds, scale
+from contour_style import GREEN, RED, load_font
 
 
 def matched_sections(ref_path, ret_path):
@@ -55,7 +56,7 @@ def section_panel(subject, number, ref_path, ret_path):
     interface = (lab == 2) & maximum_filter(lab == 1, footprint=cross)
     panel = Image.new('RGB', (2 * width + 12, 2 * (height + 38) + 70), '#151515')
     draw = ImageDraw.Draw(panel)
-    font = ImageFont.truetype('DejaVuSans.ttf', 18)
+    font = load_font(18)
     draw.text((8, 5), f'{subject}  |  Section {number}  |  Optical pixel {spacing * 1000:.2f} µm',
               font=font, fill='white')
     for j, (channel, signal) in enumerate([('Reflectivity', ref), ('Retardance', ret)]):
@@ -68,8 +69,8 @@ def section_panel(subject, number, ref_path, ret_path):
         gray = np.uint8(255 * np.nan_to_num(scale(signal, lo, hi)))
         small = Image.fromarray(gray).resize(size, Image.Resampling.LANCZOS).convert('RGB')
         overlay = np.array(small)
-        overlay[outer] = [120, 223, 117]
-        overlay[interface] = [255, 104, 99]
+        overlay[outer] = ImageColor.getrgb(GREEN)
+        overlay[interface] = ImageColor.getrgb(RED)
         y = 35 + j * (height + 38)
         for x, view, title in [(0, small, 'Clean'), (width + 12, Image.fromarray(overlay), 'Otsu contours')]:
             draw.text((x + 8, y), f'{channel}   {lo:.3g} to {hi:.3g}   |   {title}', font=font, fill='white')
